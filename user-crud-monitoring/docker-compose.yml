@@ -1,0 +1,63 @@
+services:
+  api: # El nombre de nuestro primer servicio
+    build: # Usamos build ya que construimos la imagen mediante el dockerfile
+      context: ./app # Donde se encuentra nuestro dockerfile
+      dockerfile: Dockerfile # El nombre del dockerfile
+    container_name: fastapi-app # Asignamos un nombre al contenedor
+    restart: always # Ponemos una politica de reincio por si falla al activarse el contenedor
+    ports:
+      - "8000:8000" # Mapeamos el puerto 8000 para que corra fastapi
+    depends_on:
+      - postgres # Le decimos "No se encienda hasta que postgres este listo"
+    networks:
+      - backend # En networks ponemos la red con la que se van a comunicar los containers
+
+  postgres:
+    image: postgres:13 # Aqui llamamos a la imagen alojada en dockerHub
+    container_name: postgres_container
+    restart: always
+    environment: # Definimos las variables de entorno necesarias para que otros servicios se conecten
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: mydb
+    ports:
+      - "5432:5432"
+    volumes: # La seccion de volumes hace que docker gestione un espacio para que los datos persistan aun despues de eliminar el contenedor
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - backend
+
+  prometheus:
+    image: prom/prometheus
+    container_name: prometheus_container
+    restart: always
+    ports:
+      - "9090:9090"
+    volumes: # A direncia del volumen de postgres, este lo podriamos llamar como una "carpeta compartida"
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      # mapeamos la ruta en nuestra maquina y en el contenedor. Si editamos el archivo de 
+      # configuracion en nuestro local no es necesario volver a construir la imagen.
+    networks:
+      - backend
+
+  grafana:
+    image: grafana/grafana-oss:latest
+    container_name: grafana_container
+    restart: always
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks:
+      - backend
+
+volumes:
+  # Los volumenes nombrados los declaramos al final en esta seccion de volumes
+  postgres_data:
+  grafana_data:
+
+networks:
+  # Damos nombre a la red que se utilizara para la comunicacion entre contenedores
+  backend:
